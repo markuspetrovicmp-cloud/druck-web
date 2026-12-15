@@ -24,7 +24,7 @@ function makeDoctorPDF(input,options){
  function start(){p=[];rect(0,0,595,8,C.green)}
  function finish(){line(36,798,559,798);txt('druck. / Marpet Studio · lokal erfasste Messwerte',36,816,9,C.muted);txt('Seite '+(pages.length+1),505,816,9,C.muted);pages.push(p.join('\n'))}
  const date=t=>new Date(t).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit',year:'numeric'}),short=t=>new Date(t).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit'}),time=t=>new Date(t).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
- const range=a=>date(a[0].time)+' – '+date(a[a.length-1].time),mean=(a,k)=>a.length?(a.reduce((s,r)=>s+r[k],0)/a.length).toLocaleString('de-AT',{minimumFractionDigits:1,maximumFractionDigits:1}):'–',bp=a=>mean(a,'sys')+' / '+mean(a,'dia');
+ const range=a=>date(a[0].time)+' – '+date(a[a.length-1].time),mean=(a,k)=>a.length?Math.round(a.reduce((s,r)=>s+r[k],0)/a.length).toLocaleString('de-AT',{maximumFractionDigits:0}):'–',bp=a=>mean(a,'sys')+' / '+mean(a,'dia');
  const pct=(v,total)=>(100*v/total).toLocaleString('de-AT',{maximumFractionDigits:1})+' %';
  const morning=rows.filter(r=>{const h=new Date(r.time).getHours();return h>=5&&h<=10}),evening=rows.filter(r=>{const h=new Date(r.time).getHours();return h>=17&&h<=22});
  function wrap(v,max=85){let out=[];for(let part of String(v).replace(/\r/g,'').split('\n')){while(part.length>max){let cut=part.lastIndexOf(' ',max);if(cut<1)cut=max;out.push(part.slice(0,cut));part=part.slice(cut).trimStart()}out.push(part)}return out}
