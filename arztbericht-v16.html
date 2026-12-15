@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ede9df"><title>druck. – Arztbericht</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#ede9df;color:#0c382c;font:16px system-ui,sans-serif}main{max-width:620px;margin:auto;padding:24px 18px}a{color:#0c382c}h1{font-size:30px;margin:26px 0 10px}.panel{background:#fff8e7;border-radius:22px;padding:20px;display:grid;gap:15px}.chips{display:flex;gap:8px;flex-wrap:wrap}button,input{font:inherit}button{cursor:pointer}.chip{border:1px solid #0c382c;background:transparent;color:#0c382c;border-radius:20px;padding:8px 13px}.selected,.primary{background:#0c382c;color:white}.primary{border:0;border-radius:14px;padding:16px;font-weight:800}.primary:disabled{opacity:.5}label{display:grid;gap:6px;font-weight:600}input:not([type=checkbox]){width:100%;padding:12px;border:1px solid #b8c2bb;border-radius:10px}.check{display:flex;align-items:center;justify-content:space-between}p{line-height:1.5;margin:0}.hint{font-size:13px}#count{font-size:22px;font-weight:800}</style></head>
+<body><main><a href="./">‹ Zurück zu druck.</a><h1>ARZTBERICHT</h1><p style="margin-bottom:20px">A4-PDF mit Kennzahlen, Diagrammen, Referenzvergleich und Messprotokoll.</p><form class="panel" id="form"><div class="chips"><button type="button" class="chip" data-days="7">7 Tage</button><button type="button" class="chip selected" data-days="30">30 Tage</button><button type="button" class="chip" data-days="90">90 Tage</button><button type="button" class="chip" data-days="0">Alle</button></div><div id="count"></div><label>Name (optional)<input id="name" maxlength="90" autocomplete="name"></label><label>Geburtsdatum (optional)<input id="birth" maxlength="24" placeholder="TT.MM.JJJJ"></label><label class="check">Notizen im Bericht anzeigen<input id="notes" type="checkbox" checked></label><button class="primary" id="download" type="submit">PDF HERUNTERLADEN</button><p class="hint" id="status" role="status">Die Datei wird lokal erstellt. Deine Messdaten bleiben unverändert.</p></form><p class="hint" style="margin-top:20px">druck. · Arztbericht V1.6 · keine Cloud</p></main>
+<script>
+'use strict';
+const KEY='marpet-druck-readings-v1';
+const $=s=>document.querySelector(s);
+function read(){try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v.filter(validRecord).sort((a,b)=>b.time-a.time):[]}catch{return []}}
+function validRecord(r){return r&&Number.isFinite(r.time)&&Number.isInteger(r.sys)&&r.sys>=60&&r.sys<=260&&Number.isInteger(r.dia)&&r.dia>=30&&r.dia<=160&&Number.isInteger(r.pulse)&&r.pulse>=30&&r.pulse<=220&&typeof r.sport==='boolean'&&typeof r.note==='string'}
+
+function makeDoctorPDF(input,options){
+ const rows=input.slice().sort((a,b)=>a.time-b.time),pages=[];
+ if(!rows.length)throw Error('No readings');
+ const C={ink:'#18373b',muted:'#556469',green:'#204331',rust:'#b93d17',teal:'#07516a',pale:'#eef4f3',warm:'#faefe9',grid:'#d8e1e1',white:'#ffffff'};
+ const n=v=>Number(v.toFixed(2)).toString(),rgb=h=>[1,3,5].map(i=>n(parseInt(h.slice(i,i+2),16)/255)).join(' ');
+ // PDF literal strings use WinAnsi. Nonrepresentable characters are replaced.
+ const special={'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'˜':152,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159};
+ function literal(v){return '('+Array.from(String(v).replace(/≥/g,'>=').replace(/\r|\n/g,' ')).map(ch=>{const code=special[ch]??ch.codePointAt(0);if(code<32)return ' ';if(code===40||code===41||code===92)return '\\'+ch;if(code>=32&&code<=126)return ch;if(code>=128&&code<=255)return '\\'+code.toString(8).padStart(3,'0');return '?'}).join('')+')'}
+ let p=[];
+ const rect=(x,y,w,h,c)=>p.push(rgb(c)+' rg '+[x,842-y-h,w,h].map(n).join(' ')+' re f');
+ const line=(x,y,X,Y,c=C.grid,w=.7)=>p.push(rgb(c)+' RG '+n(w)+' w '+[x,842-y].map(n).join(' ')+' m '+[X,842-Y].map(n).join(' ')+' l S');
+ const txt=(v,x,y,size=10,c=C.ink,b=false)=>p.push('BT /'+(b?'F2':'F1')+' '+n(size)+' Tf '+rgb(c)+' rg 1 0 0 1 '+n(x)+' '+n(842-y)+' Tm '+literal(v)+' Tj ET');
+ function start(){p=[];rect(0,0,595,8,C.green)}
+ function finish(){line(36,798,559,798);txt('druck. / Marpet Studio · lokal erfasste Messwerte',36,816,9,C.muted);txt('Seite '+(pages.length+1),505,816,9,C.muted);pages.push(p.join('\n'))}
+ const date=t=>new Date(t).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit',year:'numeric'}),short=t=>new Date(t).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit'}),time=t=>new Date(t).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
+ const range=a=>date(a[0].time)+' – '+date(a[a.length-1].time),mean=(a,k)=>a.length?String(Math.round(a.reduce((s,r)=>s+r[k],0)/a.length)):'–',bp=a=>mean(a,'sys')+' / '+mean(a,'dia');
+ const pct=(v,total)=>(100*v/total).toLocaleString('de-AT',{maximumFractionDigits:0})+' %';
+ const morning=rows.filter(r=>{const h=new Date(r.time).getHours();return h>=5&&h<=10}),evening=rows.filter(r=>{const h=new Date(r.time).getHours();return h>=17&&h<=22});
+ function wrap(v,max=85){let out=[];for(let part of String(v).replace(/\r/g,'').split('\n')){while(part.length>max){let cut=part.lastIndexOf(' ',max);if(cut<1)cut=max;out.push(part.slice(0,cut));part=part.slice(cut).trimStart()}out.push(part)}return out}
+ function chart(top,height,series,unit){
+  const values=series.flatMap(s=>rows.map(r=>r[s[0]])),lo=Math.floor((Math.min(...values)-5)/10)*10,hi=lo+4*Math.max(1,Math.ceil((Math.max(...values)+5-lo)/4));
+  const left=79,right=548,y0=top+8,y1=top+height-24,t0=rows[0].time,t1=rows[rows.length-1].time;
+  const x=t=>t0===t1?(left+right)/2:left+(t-t0)/(t1-t0)*(right-left),y=v=>y1-(v-lo)/(hi-lo)*(y1-y0);
+  for(let i=0;i<=4;i++){const val=lo+(hi-lo)*i/4,yy=y(val);line(left,yy,right,yy);txt(String(val),40,yy+3,8,C.muted)}
+  txt(unit,40,y0-7,8,C.muted);
+  for(let i=0;i<(t0===t1?1:4);i++){const k=t0===t1?.5:i/3,xx=left+k*(right-left);txt(short(t0+(t1-t0)*k),xx-11,y1+16,8,C.muted)}
+  for(const [key,color] of series){for(let i=1;i<rows.length;i++)line(x(rows[i-1].time),y(rows[i-1][key]),x(rows[i].time),y(rows[i][key]),color,1.3);for(const r of rows)rect(x(r.time)-1.4,y(r[key])-1.4,2.8,2.8,color)}
+ }
+ start();txt('druck.',36,39,19,C.green,true);txt('MESSWERTBERICHT',36,78,30,C.ink,true);txt('Blutdruck und Puls / '+(options.days?'Letzte '+options.days+' Kalendertage':'Alle Messungen'),37,101,13,C.muted);txt('Messzeitraum: '+range(rows),37,122,11,C.ink,true);
+ wrap([options.name,options.birth?'Geb.: '+options.birth:''].filter(Boolean).join(' · '),88).slice(0,2).forEach((v,i)=>txt(v,37,139+i*12,10,C.muted));
+ [['Ø BLUTDRUCK',bp(rows),'mmHg'],['Ø PULS',mean(rows,'pulse'),'bpm'],['MESSUNGEN',String(rows.length),new Set(rows.map(r=>date(r.time))).size+' Messtage']].forEach(([l,v,d],i)=>{const x=36+i*177,ink=i?C.ink:C.white;rect(x,165,169,85,i?C.pale:C.green);txt(l,x+12,184,9,ink,true);txt(v,x+12,216,i?28:19,ink,true);txt(d,x+12,237,10,ink)});
+ txt('Tageszeiten',36,278,16,C.ink,true);txt('Morgens · 05:00–10:59',36,297,10,C.muted);txt('Abends · 17:00–22:59',303,297,10,C.muted);txt(bp(morning)+' mmHg · n='+morning.length,36,315,12,C.ink,true);txt(bp(evening)+' mmHg · n='+evening.length,303,315,12,C.ink,true);
+ txt('Blutdruckverlauf',36,350,16,C.ink,true);line(36,367,52,367,C.rust,2);txt('Systolisch',58,370,10,C.muted);line(135,367,151,367,C.teal,2);txt('Diastolisch',157,370,10,C.muted);chart(391,137,[['sys',C.rust],['dia',C.teal]],'mmHg');txt('Pulsverlauf',36,555,16,C.ink,true);chart(582,115,[['pulse',C.green]],'bpm');
+ line(36,713,559,713);txt('Berechnungsgrundlage',36,731,11,C.ink,true);txt('Arithmetisches Mittel aller Einzelmessungen; Mehrfachmessungen zählen einzeln.',36,747,9,C.muted);txt('Uhrzeiten lokal; keine automatische medizinische Bewertung.',36,761,9,C.muted);txt('Exportiert am '+date(Date.now())+' · Bericht V1.6',36,775,9,C.muted);finish();
+ const recent=rows.slice(-30).reverse(),below=recent.filter(r=>r.sys<135&&r.dia<85),above=recent.filter(r=>r.sys>=135||r.dia>=85);
+ start();txt('druck. / Referenzvergleich',36,42,13,C.green,true);txt('Die letzten '+recent.length+' Messungen',36,75,25,C.ink,true);txt(range(recent.slice().reverse())+' · innerhalb des Exportzeitraums',36,97,10,C.muted);
+ rect(36,116,523*below.length/recent.length,10,C.green);rect(36+523*below.length/recent.length,116,523*above.length/recent.length,10,C.rust);
+ txt(below.length+' / '+recent.length+' · '+pct(below.length,recent.length),36,149,13,C.green,true);txt(above.length+' / '+recent.length+' · '+pct(above.length,recent.length),310,149,13,C.rust,true);
+ rect(36,165,249,45,C.pale);rect(310,165,249,45,C.warm);txt('UNTER REFERENZ',44,181,11,C.green,true);txt('SYS < 135 und DIA < 85',44,198,10,C.muted);txt('AB REFERENZ',318,181,11,C.rust,true);txt('SYS >= 135 oder DIA >= 85',318,198,10,C.muted);line(297.5,161,297.5,768,C.muted,1);
+ function col(a,x){txt('DATUM / ZEIT',x+7,226,8,C.muted,true);txt('SYS / DIA',x+112,226,8,C.muted,true);txt('PULS',x+207,226,8,C.muted,true);if(!a.length)txt('Keine Messungen',x+7,247,10,C.muted);a.forEach((r,i)=>{const y=233+i*17;if(i%2===0)rect(x,y,249,17,C.pale);txt(short(r.time)+'  '+time(r.time),x+7,y+12,9.5,C.muted);txt(r.sys,x+112,y+12,11,r.sys>=135?C.rust:C.ink,true);txt('/',x+143,y+12,10,C.muted);txt(r.dia,x+153,y+12,11,r.dia>=85?C.rust:C.ink,true);txt(r.pulse,x+207,y+12,10,C.ink)})}
+ col(below,36);col(above,310);txt('Referenz: 135/85 mmHg. Einzelwerte werden verglichen, nicht diagnostisch bewertet.',36,782,9,C.muted);finish();
+ let y;
+ function detail(){start();txt('druck. / Messprotokoll',36,42,13,C.green,true);txt('Einzelmessungen',36,75,25,C.ink,true);txt(range(rows)+' · '+rows.length+' Messungen · chronologisch',36,97,10,C.muted);rect(36,114,523,26,C.green);[['DATUM',44],['UHRZEIT',145],['SYS',224],['DIA',296],['PULS',366],['SPORT',447]].forEach(([v,x])=>txt(v,x,131,9,C.white,true));y=140}
+ detail();rows.forEach((r,i)=>{if(y+28>787){finish();detail()}const bg=i%2===0?C.pale:C.white;rect(36,y,523,28,bg);[[date(r.time),44],[time(r.time),145],[r.sys,224],[r.dia,296],[r.pulse,366],[r.sport?'Ja':'Nein',447]].forEach(([v,x],j)=>txt(v,x,y+18,11,C.ink,j===2||j===3));y+=28;if(options.notes&&r.note)for(const part of wrap('Notiz: '+r.note,85)){if(y+15>787){finish();detail();txt('Notiz zu '+date(r.time)+' '+time(r.time)+' (Fortsetzung)',44,y+11,9,C.muted,true);y+=15}rect(36,y,523,15,bg);txt(part,44,y+11,10,C.muted);y+=15}line(36,y,559,y)});finish();
+ // Assemble ASCII-only PDF objects, lengths and xref offsets are byte-accurate.
+ const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(5+i*2)+' 0 R').join(' ')+'] >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+ pages.forEach((stream,i)=>{objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(6+i*2)+' 0 R >>');objects.push('<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream')});
+ let pdf='%PDF-1.4\n',offsets=[0];objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});const xref=pdf.length;pdf+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+ return new Blob([pdf],{type:'application/pdf'});
+}
+let days=30;
+function reportRows(){const a=read();if(!days)return a;const cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-days+1);return a.filter(r=>r.time>=cut.getTime()&&r.time<=Date.now())}
+function refresh(){const a=reportRows();$('#count').textContent=a.length+' Messungen im gewählten Zeitraum';$('#download').disabled=!a.length;document.querySelectorAll('[data-days]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.days)===days));if(!read().length)$('#status').textContent='In diesem Browser wurden keine Messdaten gefunden. Bitte im selben Browser wie deine installierte App öffnen.';}
+document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{days=Number(b.dataset.days);refresh()});
+$('#form').onsubmit=e=>{e.preventDefault();const rows=reportRows();if(!rows.length)return;try{const blob=makeDoctorPDF(rows,{days,name:$('#name').value.trim(),birth:$('#birth').value.trim(),notes:$('#notes').checked}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='druck-Arztbericht-V16-'+new Date().toISOString().slice(0,10)+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$('#status').textContent='PDF erstellt. Bitte Downloads prüfen.';}catch(err){console.error(err);$('#status').textContent='PDF konnte nicht erstellt werden.';}};refresh();
+</script></body></html>
