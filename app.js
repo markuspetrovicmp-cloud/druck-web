@@ -116,7 +116,7 @@ function renderReport(){
  function refresh(){const a=reportRows(reportDays);$('#report-count').textContent=a.length+' Messungen im gewählten Zeitraum';$('#report-download').disabled=!a.length;screen.querySelectorAll('[data-report-days]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.reportDays)===reportDays))}
  screen.querySelectorAll('[data-report-days]').forEach(b=>b.onclick=()=>{reportDays=Number(b.dataset.reportDays);refresh()});refresh();
  $('#report-form').onsubmit=e=>{e.preventDefault();const rows=reportRows(reportDays);if(!rows.length)return;try{
- const blob=makeDoctorPDF(rows,{days:reportDays,name:$('#report-name').value.trim(),birth:$('#report-birth').value.trim(),notes:$('#report-notes').checked});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='druck-Arztbericht-V15-'+new Date().toISOString().slice(0,10)+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$('#report-status').textContent='PDF erstellt. Du findest sie in deinen Downloads.';
+ const blob=makeDoctorPDF(rows,{days:reportDays,name:$('#report-name').value.trim(),birth:$('#report-birth').value.trim(),notes:$('#report-notes').checked});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='druck-Arztbericht-V16-'+new Date().toISOString().slice(0,10)+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$('#report-status').textContent='PDF erstellt. Du findest sie in deinen Downloads.';
  }catch(err){console.error(err);$('#report-status').textContent='PDF konnte nicht erstellt werden. Bitte erneut versuchen.'}};
 }
 // Offline PDF 1.4, vector graphics and standard fonts. No external dependencies.
@@ -135,8 +135,8 @@ function makeDoctorPDF(input,options){
  function start(){p=[];rect(0,0,595,8,C.green)}
  function finish(){line(36,798,559,798);txt('druck. / Marpet Studio · lokal erfasste Messwerte',36,816,9,C.muted);txt('Seite '+(pages.length+1),505,816,9,C.muted);pages.push(p.join('\n'))}
  const date=t=>new Date(t).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit',year:'numeric'}),short=t=>new Date(t).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit'}),time=t=>new Date(t).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
- const range=a=>date(a[0].time)+' – '+date(a[a.length-1].time),mean=(a,k)=>a.length?Math.round(a.reduce((s,r)=>s+r[k],0)/a.length).toLocaleString('de-AT',{maximumFractionDigits:0}):'–',bp=a=>mean(a,'sys')+' / '+mean(a,'dia');
- const pct=(v,total)=>(100*v/total).toLocaleString('de-AT',{maximumFractionDigits:1})+' %';
+ const range=a=>date(a[0].time)+' – '+date(a[a.length-1].time),mean=(a,k)=>a.length?String(Math.round(a.reduce((s,r)=>s+r[k],0)/a.length)):'–',bp=a=>mean(a,'sys')+' / '+mean(a,'dia');
+ const pct=(v,total)=>(100*v/total).toLocaleString('de-AT',{maximumFractionDigits:0})+' %';
  const morning=rows.filter(r=>{const h=new Date(r.time).getHours();return h>=5&&h<=10}),evening=rows.filter(r=>{const h=new Date(r.time).getHours();return h>=17&&h<=22});
  function wrap(v,max=85){let out=[];for(let part of String(v).replace(/\r/g,'').split('\n')){while(part.length>max){let cut=part.lastIndexOf(' ',max);if(cut<1)cut=max;out.push(part.slice(0,cut));part=part.slice(cut).trimStart()}out.push(part)}return out}
  function chart(top,height,series,unit){
@@ -153,7 +153,7 @@ function makeDoctorPDF(input,options){
  [['Ø BLUTDRUCK',bp(rows),'mmHg'],['Ø PULS',mean(rows,'pulse'),'bpm'],['MESSUNGEN',String(rows.length),new Set(rows.map(r=>date(r.time))).size+' Messtage']].forEach(([l,v,d],i)=>{const x=36+i*177,ink=i?C.ink:C.white;rect(x,165,169,85,i?C.pale:C.green);txt(l,x+12,184,9,ink,true);txt(v,x+12,216,i?28:19,ink,true);txt(d,x+12,237,10,ink)});
  txt('Tageszeiten',36,278,16,C.ink,true);txt('Morgens · 05:00–10:59',36,297,10,C.muted);txt('Abends · 17:00–22:59',303,297,10,C.muted);txt(bp(morning)+' mmHg · n='+morning.length,36,315,12,C.ink,true);txt(bp(evening)+' mmHg · n='+evening.length,303,315,12,C.ink,true);
  txt('Blutdruckverlauf',36,350,16,C.ink,true);line(36,367,52,367,C.rust,2);txt('Systolisch',58,370,10,C.muted);line(135,367,151,367,C.teal,2);txt('Diastolisch',157,370,10,C.muted);chart(391,137,[['sys',C.rust],['dia',C.teal]],'mmHg');txt('Pulsverlauf',36,555,16,C.ink,true);chart(582,115,[['pulse',C.green]],'bpm');
- line(36,713,559,713);txt('Berechnungsgrundlage',36,731,11,C.ink,true);txt('Arithmetisches Mittel aller Einzelmessungen; Mehrfachmessungen zählen einzeln.',36,747,9,C.muted);txt('Uhrzeiten lokal; keine automatische medizinische Bewertung.',36,761,9,C.muted);txt('Exportiert am '+date(Date.now())+' · Bericht V1.5',36,775,9,C.muted);finish();
+ line(36,713,559,713);txt('Berechnungsgrundlage',36,731,11,C.ink,true);txt('Arithmetisches Mittel aller Einzelmessungen; Mehrfachmessungen zählen einzeln.',36,747,9,C.muted);txt('Uhrzeiten lokal; keine automatische medizinische Bewertung.',36,761,9,C.muted);txt('Exportiert am '+date(Date.now())+' · Bericht V1.6',36,775,9,C.muted);finish();
  const recent=rows.slice(-30).reverse(),below=recent.filter(r=>r.sys<135&&r.dia<85),above=recent.filter(r=>r.sys>=135||r.dia>=85);
  start();txt('druck. / Referenzvergleich',36,42,13,C.green,true);txt('Die letzten '+recent.length+' Messungen',36,75,25,C.ink,true);txt(range(recent.slice().reverse())+' · innerhalb des Exportzeitraums',36,97,10,C.muted);
  rect(36,116,523*below.length/recent.length,10,C.green);rect(36+523*below.length/recent.length,116,523*above.length/recent.length,10,C.rust);
@@ -170,5 +170,4 @@ function makeDoctorPDF(input,options){
  let pdf='%PDF-1.4\n',offsets=[0];objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});const xref=pdf.length;pdf+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
  return new Blob([pdf],{type:'application/pdf'});
 }
-
 render();if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
